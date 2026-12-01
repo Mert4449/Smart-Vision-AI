@@ -111,6 +111,5 @@ Smart-Vision-AI/
 
 <div align="center">
 
-Made by **[Mert Sezer](https://github.com/Mert4449)** · Özyeğin University
 
 </div>
