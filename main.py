@@ -1,5 +1,6 @@
 import cv2
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import threading
 import time
 import speech_recognition as sr
@@ -13,16 +14,18 @@ import io
 # 1. CONFIGURATION
 # ============================================================
 
-# PASTE YOUR GOOGLE API KEY HERE
-API_KEY = "YOUR_API_KEY_HERE"
+# The API key is read from the GEMINI_API_KEY environment variable
+# so it never ends up in the source code or on GitHub.
+API_KEY = os.getenv("GEMINI_API_KEY")
 
-if API_KEY == "YOUR_API_KEY_HERE":
-    print("\n[ERROR] API Key is missing! Please paste your key in line 17.\n")
+if not API_KEY:
+    print("\n[ERROR] GEMINI_API_KEY is not set. See README > Setup.\n")
     exit()
 
-# Using 'flash' model for lower latency (optimized for real-time video)
-MODEL_NAME = "gemini-2.0-flash" 
-genai.configure(api_key=API_KEY)
+# Flash models have the lowest latency (best for real-time video).
+# Override with the GEMINI_MODEL environment variable if needed.
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+client = genai.Client(api_key=API_KEY)
 
 # Initialize Audio Mixer for playback
 try:
@@ -48,13 +51,8 @@ OUTPUT FORMAT:
 >> ASSISTANT: [Spoken text]
 """
 
-# Initialize Gemini Model
-try:
-    model = genai.GenerativeModel(model_name=MODEL_NAME, system_instruction=SYSTEM_PROMPT)
-except:
-    # Fallback to 1.5-flash if 2.0 is not available in the region
-    print(">> Model 2.0 not found, switching to 1.5...")
-    model = genai.GenerativeModel(model_name="gemini-1.5-flash", system_instruction=SYSTEM_PROMPT)
+# Generation settings (system prompt is sent with every request)
+GEN_CONFIG = types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT)
 
 # ============================================================
 # 3. AUDIO ENGINE (Text-to-Speech)
@@ -135,7 +133,9 @@ def process_frame_with_ai(clean_frame, user_question=None):
             prompt = "Describe the scene briefly."
 
         # Generate Response
-        response = model.generate_content([prompt, pil_image])
+        response = client.models.generate_content(
+            model=MODEL_NAME, contents=[pil_image, prompt], config=GEN_CONFIG
+        )
         text = response.text
         
         # Clean up response text
